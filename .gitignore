@@ -1,0 +1,48 @@
+.venv/
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+credentials.json
+client_secret*.json
+token*.json
+*.pem
+*.key
+oauth*.json
+__pycache__/
+*.pyc
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.idea/
+.vscode/
+
+
+# Python environments
+venv/
+.venv*/
+env/
+
+# Database backups and dumps
+*.backup
+*.dump
+*.sql
+*.sqlite
+*.db
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Firebase and cloud credentials
+*service-account*.json
+*firebase-adminsdk*.json
+firebase-debug.log
+
+# IDE and operating system files
+.DS_Store
+Thumbs.db
