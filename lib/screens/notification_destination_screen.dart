@@ -7,6 +7,8 @@ import '../services/phase_one_services.dart';
 import '../theme/app_typography.dart';
 import 'flow_screens.dart';
 import 'family_call_screen.dart';
+import 'live_location_screen.dart';
+import 'children_dashboard_screen.dart';
 
 class NotificationDestinationScreen extends StatefulWidget {
   const NotificationDestinationScreen({super.key, required this.link});
@@ -48,6 +50,14 @@ class _NotificationDestinationScreenState extends State<NotificationDestinationS
       }
       if (widget.link.destination == 'call' && widget.link.callId != null) {
         if (mounted) _replace(FamilyCallScreen(family: family, callId: widget.link.callId));
+        return;
+      }
+      if (widget.link.destination == 'children') {
+        if (mounted) _replace(ChildrenDashboardScreen(isAdmin: AppSession.instance.isAdmin));
+        return;
+      }
+      if (widget.link.destination == 'location') {
+        if (mounted) _replace(LiveLocationScreen(family: family));
         return;
       }
       final availability = await _familyService.getMyAvailability();

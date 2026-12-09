@@ -271,12 +271,61 @@ class FamilyCall {
 }
 
 class FamilyCallJoinResult {
-  const FamilyCallJoinResult({required this.call, required this.roomUrl, required this.meetingToken, required this.tokenExpiresAt});
+  const FamilyCallJoinResult({required this.call, required this.livekitUrl, required this.livekitToken, required this.tokenExpiresAt});
 
   final FamilyCall call;
-  final String roomUrl;
-  final String meetingToken;
+  final String livekitUrl;
+  final String livekitToken;
   final DateTime tokenExpiresAt;
+}
+
+class LocationShareStatus {
+  const LocationShareStatus({
+    required this.isSharing,
+    this.lastUpdated,
+    this.latitude,
+    this.longitude,
+  });
+
+  final bool isSharing;
+  final DateTime? lastUpdated;
+  final double? latitude;
+  final double? longitude;
+}
+
+class FamilyLocation {
+  const FamilyLocation({
+    required this.userId,
+    required this.name,
+    required this.lastUpdated,
+    required this.isStale,
+    this.latitude,
+    this.longitude,
+  });
+
+  final int userId;
+  final String name;
+  final double? latitude;
+  final double? longitude;
+  final DateTime lastUpdated;
+  final bool isStale;
+
+  bool get hasCoordinates => latitude != null && longitude != null && !isStale;
+}
+
+class FamilyLocationsResult {
+  const FamilyLocationsResult({required this.locations, required this.staleAfterSeconds});
+
+  final List<FamilyLocation> locations;
+  final int staleAfterSeconds;
+}
+
+class LocationTimezoneResult {
+  const LocationTimezoneResult({required this.timezone, required this.localTime, required this.changed});
+
+  final String timezone;
+  final DateTime localTime;
+  final bool changed;
 }
 
 class EmergencyStatus {
@@ -346,6 +395,7 @@ class NotificationPreferences {
     required this.familyInvitations,
     required this.familyMembershipUpdates,
     required this.aiPredictionSuggestions,
+    this.locationSharingUpdates = true,
   });
 
   final bool availabilityUpdates;
@@ -353,6 +403,7 @@ class NotificationPreferences {
   final bool familyInvitations;
   final bool familyMembershipUpdates;
   final bool aiPredictionSuggestions;
+  final bool locationSharingUpdates;
 }
 
 class NotificationDeepLink {
@@ -388,4 +439,60 @@ class NotificationHistoryItem {
   final String? entityId;
   final String? deepLink;
   final bool delivered;
+}
+
+class IndianFestivalEvent {
+  const IndianFestivalEvent({
+    required this.key,
+    required this.name,
+    required this.date,
+    required this.greeting,
+    required this.dateStatus,
+    this.category = 'Festival',
+    this.note,
+  });
+
+  final String key;
+  final String name;
+  final DateTime date;
+  final String greeting;
+  final String dateStatus;
+  final String category;
+  final String? note;
+
+  factory IndianFestivalEvent.fromJson(Map<String, dynamic> json) {
+    return IndianFestivalEvent(
+      key: json['key'] as String,
+      name: json['name'] as String,
+      date: DateTime.parse(json['date'] as String),
+      greeting: json['greeting'] as String,
+      dateStatus: json['date_status'] as String,
+      category: json['category'] as String? ?? 'Festival',
+      note: json['note'] as String?,
+    );
+  }
+}
+
+class IndianFestivalDay {
+  const IndianFestivalDay({
+    required this.eventDate,
+    required this.nextRefreshAt,
+    required this.events,
+  });
+
+  final DateTime eventDate;
+  final DateTime nextRefreshAt;
+  final List<IndianFestivalEvent> events;
+
+  factory IndianFestivalDay.fromJson(Map<String, dynamic> json) {
+    final events = (json['events'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(IndianFestivalEvent.fromJson)
+        .toList();
+    return IndianFestivalDay(
+      eventDate: DateTime.parse(json['event_date'] as String),
+      nextRefreshAt: DateTime.parse(json['next_refresh_at'] as String),
+      events: events,
+    );
+  }
 }

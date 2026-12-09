@@ -25,6 +25,7 @@ def _preference_response(row: NotificationPreference) -> NotificationPreferences
         family_invitations=row.family_invitations,
         family_membership_updates=row.family_membership_updates,
         ai_prediction_suggestions=row.ai_prediction_suggestions,
+        location_sharing_updates=row.location_sharing_updates,
     )
 
 

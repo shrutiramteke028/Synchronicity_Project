@@ -8,7 +8,9 @@ import '../theme/app_typography.dart';
 import '../widgets/app_widgets.dart';
 
 class NotificationCenterScreen extends StatefulWidget {
-  const NotificationCenterScreen({super.key});
+  const NotificationCenterScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<NotificationCenterScreen> createState() => _NotificationCenterScreenState();
@@ -59,46 +61,68 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppPage(
-      title: 'Notifications',
-      subtitle: 'Your family updates and scheduling activity.',
-      child: _loading
+    final content = _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Column(
+              ? AppCard(
+                  color: AppColors.softPink.withValues(alpha: 0.45),
+                  child: Column(
                   children: [
-                    Text(_error!, style: const TextStyle(color: AppColors.pink)),
+                    const Icon(Icons.notifications_off_outlined, color: AppColors.pink, size: 30),
+                    const SizedBox(height: 8),
+                    Text(_error!, style: AppTypography.body, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     PrimaryButton(label: 'Try again', onPressed: _load),
                   ],
+                  ),
                 )
               : _items.isEmpty
-                  ? const AppCard(child: Text('No notifications yet.', style: AppTypography.body))
+                  ? const AppCard(
+                      child: Column(
+                        children: [
+                          SoftIllustration(icon: Icons.notifications_none_rounded),
+                          SizedBox(height: 8),
+                          Text('You’re all caught up', style: AppTypography.title),
+                          SizedBox(height: 4),
+                          Text('New family updates will appear here.', style: AppTypography.body, textAlign: TextAlign.center),
+                        ],
+                      ),
+                    )
                   : Column(
                       children: [
                         for (final item in _items)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.only(bottom: 12),
                             child: AppCard(
+                              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
                               child: InkWell(
                                 onTap: () => _markRead(item),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      item.isRead ? Icons.notifications_none : Icons.notifications_active,
-                                      color: item.isRead ? AppColors.secondaryText : AppColors.deepLavender,
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: item.isRead ? AppColors.lightLavender.withValues(alpha: 0.55) : AppColors.softPink,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Icon(
+                                        item.isRead ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
+                                        color: item.isRead ? AppColors.primaryLavender : AppColors.pink,
+                                        size: 21,
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(item.title, style: AppTypography.title),
+                                          Text(item.title, style: AppTypography.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                                           const SizedBox(height: 4),
-                                          Text(item.body, style: AppTypography.body),
+                                          Text(item.body, style: AppTypography.body, maxLines: 3, overflow: TextOverflow.ellipsis),
                                           const SizedBox(height: 6),
-                                          Text(_timestamp(item.createdAt), style: AppTypography.label),
+                                          Text(_timestamp(item.createdAt), style: AppTypography.label.copyWith(color: AppColors.mutedPlum)),
                                         ],
                                       ),
                                     ),
@@ -113,7 +137,17 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                             ),
                           ),
                       ],
-                    ),
+                    );
+    if (widget.embedded) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: content,
+      );
+    }
+    return AppPage(
+      title: 'Notifications',
+      subtitle: 'Your family updates and scheduling activity.',
+      child: content,
     );
   }
 }

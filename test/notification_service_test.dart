@@ -24,6 +24,12 @@ void main() {
     expect(link?.callId, 17);
   });
 
+  test('parses family children and incident destination', () {
+    final link = parser.parse('synchronicity://family/42/children');
+    expect(link?.destination, 'children');
+    expect(link?.familyId, 42);
+  });
+
   test('rejects invalid and unsupported deep links', () {
     expect(parser.parse(null), isNull);
     expect(parser.parse('https://example.com/family/42'), isNull);

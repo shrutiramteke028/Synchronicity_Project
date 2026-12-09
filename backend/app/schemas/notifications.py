@@ -10,6 +10,7 @@ NotificationCategory = Literal[
     'family_invitations',
     'family_membership_updates',
     'ai_prediction_suggestions',
+    'location_sharing_updates',
 ]
 
 
@@ -33,6 +34,7 @@ class NotificationPreferencesResponse(BaseModel):
     family_invitations: bool
     family_membership_updates: bool
     ai_prediction_suggestions: bool
+    location_sharing_updates: bool
 
 
 class NotificationPreferencesUpdate(BaseModel):
@@ -41,6 +43,7 @@ class NotificationPreferencesUpdate(BaseModel):
     family_invitations: bool | None = None
     family_membership_updates: bool | None = None
     ai_prediction_suggestions: bool | None = None
+    location_sharing_updates: bool | None = None
 
 
 class NotificationHistoryItem(BaseModel):

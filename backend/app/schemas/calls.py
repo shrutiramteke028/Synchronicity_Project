@@ -29,8 +29,8 @@ class CallDetails(CallSummary):
 
 class CallJoinResponse(BaseModel):
     call: CallDetails
-    room_url: str
-    meeting_token: str
+    livekit_url: str
+    livekit_token: str
     token_expires_at: datetime
 
 

@@ -1,7 +1,9 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,9 +35,24 @@ from app.schemas.family import (
     MyJoinRequestResponse,
 )
 from app.services.google_calendar_service import connection_is_usable
+from app.services.festival_events import INDIA_TIMEZONE, events_on, india_today
 from app.services.notification_service import family_recipient_ids, notify_users
 
 router = APIRouter(prefix='/family', tags=['family'])
+
+
+class FamilyTimezoneUpdate(BaseModel):
+    timezone: str = Field(min_length=1, max_length=64)
+
+    @field_validator('timezone')
+    @classmethod
+    def valid_iana_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError('timezone must be a valid IANA timezone') from exc
+        return value
+
 
 
 def _invitation_response(invitation: Invitation) -> InvitationResponse:
@@ -69,6 +86,34 @@ def _find_valid_invitation(code: str, db: Session) -> Invitation:
 
 def _current_membership(current: User, db: Session) -> FamilyMember | None:
     return get_current_membership(db, current.id)
+
+
+@router.get('/indian-events/today')
+def get_indian_events_today(
+    current: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if _current_membership(current, db) is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Approved family membership is required')
+    event_day = india_today()
+    next_midnight = datetime.combine(event_day + timedelta(days=1), datetime.min.time()).replace(tzinfo=INDIA_TIMEZONE)
+    return {
+        'event_date': event_day.isoformat(),
+        'next_refresh_at': next_midnight.astimezone(timezone.utc).isoformat(),
+        'events': [
+            {
+                'key': event.key,
+                'name': event.name,
+                'date': event.day.isoformat(),
+                'category': event.category,
+                'greeting': event.greeting,
+                'date_status': event.date_status,
+                'note': event.note or None,
+                'sources': list(event.sources),
+            }
+            for event in events_on(event_day)
+        ],
+    }
 
 
 def _require_admin(current: User, db: Session) -> FamilyMember:
@@ -515,3 +560,16 @@ def remove_family_member(
         exclude_user_id=user.id,
     )
     return result
+
+
+@router.patch('/timezone')
+def update_family_timezone(payload: FamilyTimezoneUpdate, current: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    membership = get_current_membership(db, current.id)
+    if membership is None:
+        raise HTTPException(status_code=403, detail='Approved family membership is required')
+    family = db.get(Family, membership.family_id)
+    if family is None:
+        raise HTTPException(status_code=404, detail='Family not found')
+    family.timezone = payload.timezone
+    db.commit()
+    return {'family_id': family.id, 'timezone': family.timezone}

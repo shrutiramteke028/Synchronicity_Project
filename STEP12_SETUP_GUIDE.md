@@ -4,7 +4,7 @@
 
 Step 12 preserves Steps 1–11 and adds session restoration, family-context restoration, notification-center read state, authenticated notification deep-link routing, FCM lifecycle cleanup, resilient WebSocket envelopes/reconnect handling, persisted Harmony recommendations, family scheduling proposals, proposal responses, confirmation revalidation, scheduling notifications, and structured proposal feedback.
 
-Google Calendar remains read-only. Confirmation rechecks manual availability, Emergency Busy, sleep schedules, and connected Google Calendar free/busy; it never creates a Google Calendar event. Daily.co video calling remains out of scope.
+Google Calendar remains read-only. Confirmation rechecks manual availability, Emergency Busy, sleep schedules, and connected Google Calendar free/busy; it never creates a Google Calendar event. Family calling is documented separately in `LIVEKIT_CALL_SETUP.md`.
 
 ## Database migration
 

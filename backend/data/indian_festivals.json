@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "reference_timezone": "Asia/Kolkata",
+  "years": {
+    "2026": [
+      {
+        "key": "national_science_day",
+        "name": "National Science Day",
+        "date": "2026-02-28",
+        "category": "National",
+        "greeting": "Celebrating curiosity, discovery, and the spirit of science.",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "children_day",
+        "name": "Children’s Day in India",
+        "date": "2026-11-14",
+        "category": "National",
+        "greeting": "Wishing the children in your family a joyful Children’s Day.",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "constitution_day",
+        "name": "Constitution Day",
+        "date": "2026-11-26",
+        "category": "National",
+        "greeting": "Celebrating the values that unite India. Happy Constitution Day!",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "christmas",
+        "name": "Christmas",
+        "date": "2026-12-25",
+        "category": "Christian",
+        "greeting": "Merry Christmas to you and your family; may your home be filled with warmth and joy.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holidays%20to%20be%20observed%20in%20Central%20Government%20Offices%20during%20the%20year%2020265vgBs.pdf"
+        ]
+      }
+    ],
+    "2027": [
+      {
+        "key": "makar_sankranti",
+        "name": "Makar Sankranti",
+        "date": "2027-01-14",
+        "category": "Hindu / Harvest",
+        "greeting": "Wishing your family warmth, abundance, and a bright harvest season.",
+        "date_status": "verified",
+        "sources": [
+          "https://mausam.imd.gov.in/responsive/rashtriyPanchang.php",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "pongal",
+        "name": "Pongal (Thai Pongal)",
+        "date": "2027-01-15",
+        "category": "Hindu / Harvest",
+        "greeting": "Wishing your family a joyful Pongal filled with gratitude and prosperity.",
+        "date_status": "verified",
+        "sources": [
+          "https://packolkata.imd.gov.in/panchang/ur/festivals",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "republic_day",
+        "name": "India’s Republic Day",
+        "date": "2027-01-26",
+        "category": "National",
+        "greeting": "Happy Republic Day! May the ideals of justice, liberty, equality, and fraternity bring your family together.",
+        "date_status": "verified",
+        "sources": [
+          "https://mausam.imd.gov.in/responsive/rashtriyPanchang.php",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "national_science_day",
+        "name": "National Science Day",
+        "date": "2027-02-28",
+        "category": "National",
+        "greeting": "Celebrating curiosity, discovery, and the spirit of science.",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "maha_shivratri",
+        "name": "Maha Shivratri",
+        "date": "2027-03-06",
+        "category": "Hindu",
+        "greeting": "Wishing your family peace, devotion, and happiness on Maha Shivratri.",
+        "date_status": "verified",
+        "sources": [
+          "https://packolkata.imd.gov.in/panchang/ur/festivals",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "eid_ul_fitr",
+        "name": "Eid al-Fitr",
+        "date": "2027-03-10",
+        "category": "Islamic",
+        "greeting": "Eid Mubarak to you and your family — wishing you peace and joy.",
+        "date_status": "pending_moon_sighting",
+        "note": "The 2027 DoPT notification lists this date but states that it may change based on official moon-sighting announcements. No banner or notification is sent until an official date is verified and this record is updated.",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "holi",
+        "name": "Holi",
+        "date": "2027-03-23",
+        "category": "Hindu",
+        "greeting": "May your life be filled with colours and joy. Happy Holi!",
+        "date_status": "verified",
+        "sources": [
+          "https://packolkata.imd.gov.in/panchang/ur/festivals",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "ram_navami",
+        "name": "Ram Navami",
+        "date": "2027-04-15",
+        "category": "Hindu",
+        "greeting": "Wishing your family peace, devotion, and happiness on Ram Navami.",
+        "date_status": "verified",
+        "sources": [
+          "https://packolkata.imd.gov.in/panchang/ur/festivals",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "mahavir_jayanti",
+        "name": "Mahavir Jayanti",
+        "date": "2027-04-19",
+        "category": "Jain",
+        "greeting": "May the teachings of non-violence and compassion bring peace to your family.",
+        "date_status": "verified",
+        "sources": [
+          "https://packolkata.imd.gov.in/panchang/ur/festivals",
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "eid_ul_adha",
+        "name": "Eid al-Adha",
+        "date": "2027-05-17",
+        "category": "Islamic",
+        "greeting": "Eid Mubarak to you and your family — wishing you peace, generosity, and joy.",
+        "date_status": "pending_moon_sighting",
+        "note": "The 2027 DoPT notification lists this date but states that it may change based on official moon-sighting announcements. No banner or notification is sent until an official date is verified and this record is updated.",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "buddha_purnima",
+        "name": "Buddha Purnima",
+        "date": "2027-05-20",
+        "category": "Buddhist",
+        "greeting": "Wishing your family peace, compassion, and wisdom.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "independence_day",
+        "name": "India’s Independence Day",
+        "date": "2027-08-15",
+        "category": "National",
+        "greeting": "Happy Independence Day! Wishing your family pride, unity, and hope.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "raksha_bandhan",
+        "name": "Raksha Bandhan",
+        "date": "2027-08-17",
+        "category": "Hindu",
+        "greeting": "Celebrating the love and care that keeps family close. Happy Raksha Bandhan!",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "krishna_janmashtami",
+        "name": "Krishna Janmashtami (Vaishnav)",
+        "date": "2027-08-25",
+        "category": "Hindu",
+        "greeting": "Wishing your family devotion, joy, and blessings on Krishna Janmashtami.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "ganesh_chaturthi",
+        "name": "Ganesh Chaturthi",
+        "date": "2027-09-04",
+        "category": "Hindu",
+        "greeting": "May Lord Ganesha bring wisdom, good health, and joy to your home.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "onam",
+        "name": "Onam / Thiruvonam",
+        "date": "2027-09-12",
+        "category": "Hindu / Kerala harvest festival",
+        "greeting": "Wishing your family a joyful Onam filled with peace and prosperity.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "gandhi_jayanti",
+        "name": "Gandhi Jayanti",
+        "date": "2027-10-02",
+        "category": "National",
+        "greeting": "Remembering Mahatma Gandhi’s message of peace and truth.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "dussehra",
+        "name": "Dussehra / Vijayadashami",
+        "date": "2027-10-09",
+        "category": "Hindu",
+        "greeting": "May good triumph and bring peace and happiness to your family.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "diwali",
+        "name": "Diwali / Deepavali",
+        "date": "2027-10-29",
+        "category": "Hindu",
+        "greeting": "Wishing your family happiness, prosperity, and a festival filled with light.",
+        "date_status": "verified",
+        "note": "Some States observe a related Deepavali holiday on Naraka Chaturdasi; this dataset uses the central notification date.",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "bhai_dooj",
+        "name": "Bhai Dooj",
+        "date": "2027-10-31",
+        "category": "Hindu",
+        "greeting": "Celebrating the special bond between siblings. Wishing you a joyful Bhai Dooj!",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "children_day",
+        "name": "Children’s Day in India",
+        "date": "2027-11-14",
+        "category": "National",
+        "greeting": "Wishing the children in your family a joyful Children’s Day.",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "guru_nanak_jayanti",
+        "name": "Guru Nanak Jayanti / Gurpurab",
+        "date": "2027-11-14",
+        "category": "Sikh",
+        "greeting": "May Guru Nanak Dev Ji’s teachings of compassion and unity bring your family peace.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      },
+      {
+        "key": "constitution_day",
+        "name": "Constitution Day",
+        "date": "2027-11-26",
+        "category": "National",
+        "greeting": "Celebrating the values that unite India. Happy Constitution Day!",
+        "date_status": "verified",
+        "sources": [
+          "https://www.mha.gov.in/files/policies_guidelines_document/dayslist.pdf"
+        ]
+      },
+      {
+        "key": "christmas",
+        "name": "Christmas",
+        "date": "2027-12-25",
+        "category": "Christian",
+        "greeting": "Merry Christmas to you and your family; may your home be filled with warmth and joy.",
+        "date_status": "verified",
+        "sources": [
+          "https://documents.doptcirculars.nic.in/D2/D02est/Holiday%20list%202027Cj0HU.PDF"
+        ]
+      }
+    ]
+  }
+}

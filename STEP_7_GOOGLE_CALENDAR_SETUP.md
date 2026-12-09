@@ -199,7 +199,7 @@ Step 7 does not implement:
 - GPS or automatic timezone detection
 - WebSockets
 - Push notifications
-- Daily.co
+- Family calling
 - Automatic family call scheduling
 - Calendar event creation or modification
 - A generic calendar UI

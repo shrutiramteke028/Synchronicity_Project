@@ -116,6 +116,11 @@ class FamilyApiService {
     return FamilyMembership.fromJson(response);
   }
 
+  Future<IndianFestivalDay> getIndianFestivalsToday() async {
+    final response = await _request('GET', '/family/indian-events/today');
+    return IndianFestivalDay.fromJson(response);
+  }
+
   Future<FamilyMembership> createFamily(String name) async {
     final response = await _request(
       'POST',
@@ -385,8 +390,71 @@ class FamilyApiService {
     return call is Map<String, dynamic> ? _callFromJson(call) : null;
   }
 
+  Future<void> declineFamilyCall(int callId) async {
+    await _request('POST', '/calls/$callId/decline');
+  }
+
+  Future<void> markFamilyCallMissed(int callId) async {
+    await _request('POST', '/calls/$callId/missed');
+  }
+
+  Future<void> cancelFamilyCall(int callId) async {
+    await _request('POST', '/calls/$callId/cancel');
+  }
+
   Future<FamilyCall> leaveFamilyCall(int callId) async {
     return _callFromJson(await _request('POST', '/calls/$callId/leave'));
+  }
+
+  Future<LocationShareStatus> startLocationSharing() async {
+    return _locationStatusFromJson(await _request('POST', '/location-sharing/start'));
+  }
+
+  Future<LocationShareStatus> stopLocationSharing() async {
+    return _locationStatusFromJson(await _request('POST', '/location-sharing/stop'));
+  }
+
+  Future<LocationShareStatus> updateLocation({required double latitude, required double longitude}) async {
+    return _locationStatusFromJson(await _request(
+      'POST',
+      '/location-sharing/update',
+      payload: {'latitude': latitude, 'longitude': longitude},
+    ));
+  }
+
+  Future<LocationShareStatus> getLocationSharingStatus() async {
+    return _locationStatusFromJson(await _request('GET', '/location-sharing/status'));
+  }
+
+  Future<FamilyLocationsResult> getFamilyLocations() async {
+    final response = await _request('GET', '/location-sharing/family');
+    return FamilyLocationsResult(
+      staleAfterSeconds: response['stale_after_seconds'] as int? ?? 120,
+      locations: (response['locations'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((item) => FamilyLocation(
+                userId: item['user_id'] as int,
+                name: item['name'] as String,
+                latitude: (item['latitude'] as num?)?.toDouble(),
+                longitude: (item['longitude'] as num?)?.toDouble(),
+                lastUpdated: DateTime.parse(item['last_updated'] as String),
+                isStale: item['is_stale'] as bool? ?? false,
+              ))
+          .toList(),
+    );
+  }
+
+  Future<LocationTimezoneResult> detectLocationTimezone({required double latitude, required double longitude}) async {
+    final response = await _request(
+      'POST',
+      '/location-sharing/timezone',
+      payload: {'latitude': latitude, 'longitude': longitude},
+    );
+    return LocationTimezoneResult(
+      timezone: response['timezone'] as String,
+      localTime: DateTime.parse(response['local_time'] as String),
+      changed: response['changed'] as bool? ?? false,
+    );
   }
 
   HarmonyRunResult _harmonyRunFromJson(Map<String, dynamic> json) {
@@ -423,8 +491,8 @@ class FamilyApiService {
   FamilyCallJoinResult _callJoinFromJson(Map<String, dynamic> json) {
     return FamilyCallJoinResult(
       call: _callFromJson(json['call'] as Map<String, dynamic>),
-      roomUrl: json['room_url'] as String,
-      meetingToken: json['meeting_token'] as String,
+      livekitUrl: json['livekit_url'] as String,
+      livekitToken: json['livekit_token'] as String,
       tokenExpiresAt: DateTime.parse(json['token_expires_at'] as String),
     );
   }
@@ -446,6 +514,15 @@ class FamilyApiService {
                 leftAt: item['left_at'] == null ? null : DateTime.parse(item['left_at'] as String),
               ))
           .toList(),
+    );
+  }
+
+  LocationShareStatus _locationStatusFromJson(Map<String, dynamic> json) {
+    return LocationShareStatus(
+      isSharing: json['is_sharing'] as bool? ?? false,
+      lastUpdated: json['last_updated'] == null ? null : DateTime.tryParse(json['last_updated'] as String),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -542,6 +619,7 @@ class FamilyApiService {
       familyInvitations: json['family_invitations'] as bool? ?? true,
       familyMembershipUpdates: json['family_membership_updates'] as bool? ?? true,
       aiPredictionSuggestions: json['ai_prediction_suggestions'] as bool? ?? false,
+      locationSharingUpdates: json['location_sharing_updates'] as bool? ?? true,
     );
   }
 
@@ -705,9 +783,11 @@ class FamilyApiService {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final detail = decoded['detail'];
         throw AuthApiException(
-          detail is String && detail.isNotEmpty
-              ? detail
-              : 'Unable to update family information.',
+          response.statusCode >= 500
+              ? 'Something went wrong. Please try again.'
+              : detail is String && detail.isNotEmpty && _isFamilyFriendlyDetail(detail)
+                  ? detail
+                  : 'Unable to update family information.',
           statusCode: response.statusCode,
         );
       }
@@ -716,14 +796,25 @@ class FamilyApiService {
       rethrow;
     } on TimeoutException {
       throw const AuthApiException(
-        'The backend took too long to respond. Please try again.',
+        'This is taking longer than expected. Please try again.',
       );
     } on FormatException {
-      throw const AuthApiException('The backend returned an invalid response.');
+      throw const AuthApiException('Something went wrong. Please try again.');
     } on http.ClientException {
       throw const AuthApiException(
-        'The backend is unavailable. Check that FastAPI is running and try again.',
+        'Unable to connect right now. Please check your connection and try again.',
       );
     }
   }
+
+  bool _isFamilyFriendlyDetail(String detail) {
+    final text = ' ${detail.toLowerCase()} ';
+    const internalTerms = [
+      'backend', 'frontend', ' api ', 'fcm', 'firebase', 'database', 'server',
+      'endpoint', 'authentication token', 'websocket', 'migration', 'scheduler',
+      'error code', 'fastapi', 'exception',
+    ];
+    return !internalTerms.any((term) => text.contains(term));
+  }
+
 }

@@ -40,6 +40,7 @@ DEFAULT_PREFERENCES = {
     'family_invitations': True,
     'family_membership_updates': True,
     'ai_prediction_suggestions': False,
+    'location_sharing_updates': True,
 }
 
 
@@ -144,31 +145,47 @@ def notify_users(
     entity_id: str | None = None,
     deep_link: str | None = None,
     exclude_user_id: int | None = None,
+    bypass_preferences: bool = False,
+    reuse_failed_history: bool = False,
+    exact_entity_match: bool = False,
 ) -> int:
     delivered_count = 0
     logger.info('Notification event triggered: event_type=%s family_id=%s recipients=%s', event_type, family_id, len(set(recipient_ids)))
     for recipient_id in set(recipient_ids):
-        if exclude_user_id == recipient_id or not preference_enabled(db, recipient_id, category):
+        if exclude_user_id == recipient_id:
             continue
-        latest = db.scalar(select(NotificationHistory).where(NotificationHistory.user_id == recipient_id, NotificationHistory.event_type == event_type).order_by(NotificationHistory.id.desc())) if entity_id else None
-        if latest is not None and latest.entity_id == entity_id and latest.delivered:
+        if not bypass_preferences and not preference_enabled(db, recipient_id, category):
+            continue
+        history_query = select(NotificationHistory).where(
+            NotificationHistory.user_id == recipient_id,
+            NotificationHistory.event_type == event_type,
+        )
+        if entity_id and exact_entity_match:
+            history_query = history_query.where(NotificationHistory.entity_id == entity_id)
+        latest = db.scalar(history_query.order_by(NotificationHistory.id.desc())) if entity_id else None
+        same_logical_event = latest is not None and latest.entity_id == entity_id
+        if same_logical_event and latest.delivered:
             logger.info('Notification duplicate suppressed: event_type=%s recipient_id=%s', event_type, recipient_id)
             continue
-        history = NotificationHistory(
-            user_id=recipient_id,
-            family_id=family_id,
-            event_type=event_type,
-            category=category,
-            entity_id=entity_id,
-            deep_link=deep_link,
-            title=title,
-            body=body,
-            delivered=False,
-        )
-        db.add(history)
-        db.flush()
+        if same_logical_event and reuse_failed_history:
+            history = latest
+        else:
+            history = NotificationHistory(
+                user_id=recipient_id,
+                family_id=family_id,
+                event_type=event_type,
+                category=category,
+                entity_id=entity_id,
+                deep_link=deep_link,
+                title=title,
+                body=body,
+                delivered=False,
+            )
+            db.add(history)
+            db.flush()
         devices = list(db.scalars(select(DeviceToken).where(DeviceToken.user_id == recipient_id, DeviceToken.is_active.is_(True))).all())
         logger.info('Notification recipient selected: recipient_id=%s active_devices=%s', recipient_id, len(devices))
+        recipient_delivered = False
         for device in devices:
             try:
                 success = _send_token(device.device_token, title, body, {
@@ -182,7 +199,13 @@ def notify_users(
                 success = False
             if success:
                 history.delivered = True
+                recipient_delivered = True
                 delivered_count += 1
+        if not recipient_delivered:
+            logger.warning(
+                'Notification not delivered: event_type=%s recipient_id=%s active_devices=%s',
+                event_type, recipient_id, len(devices),
+            )
     db.commit()
     logger.info('Notification history recorded: event_type=%s delivered_devices=%s', event_type, delivered_count)
     return delivered_count
@@ -210,3 +233,45 @@ def notify_emergency_change(db: Session, user: User, family_id: int, active: boo
         entity_id=f'{user.id}:{int(active)}', deep_link=f'synchronicity://family/{family_id}/availability',
         exclude_user_id=user.id,
     )
+
+
+def retry_pending_notifications(db: Session, *, limit: int = 100) -> int:
+    """Retry recorded push failures in place so a retry does not create another logical notification."""
+    rows = db.scalars(
+        select(NotificationHistory)
+        .where(
+            NotificationHistory.delivered.is_(False),
+            NotificationHistory.event_type.in_([
+                'child_incident_reported',
+                'child_daily_routine_reminder',
+            ]),
+        )
+        .order_by(NotificationHistory.created_at, NotificationHistory.id)
+        .limit(limit)
+    ).all()
+    newly_delivered = 0
+    for history in rows:
+        devices = list(db.scalars(select(DeviceToken).where(
+            DeviceToken.user_id == history.user_id,
+            DeviceToken.is_active.is_(True),
+        )).all())
+        if not devices:
+            continue
+        for device in devices:
+            try:
+                sent = _send_token(device.device_token, history.title, history.body, {
+                    'event_type': history.event_type,
+                    'category': history.category,
+                    'deep_link': history.deep_link or '',
+                    'entity_id': history.entity_id or '',
+                })
+            except InvalidDeviceToken:
+                device.is_active = False
+                sent = False
+            if sent:
+                history.delivered = True
+                newly_delivered += 1
+                break
+    if rows:
+        db.commit()
+    return newly_delivered

@@ -46,3 +46,12 @@ firebase-debug.log
 # IDE and operating system files
 .DS_Store
 Thumbs.db
+# Android generated files and local configuration
+.gradle/
+.kotlin/
+local.properties
+key.properties
+*.jks
+*.keystore
+*.apk
+*.aab

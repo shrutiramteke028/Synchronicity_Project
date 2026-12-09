@@ -45,7 +45,7 @@ async def family_websocket(websocket: WebSocket) -> None:
         return
 
     family_id, user = authorized
-    await family_connections.connect(websocket, family_id)
+    await family_connections.connect(websocket, family_id, user.id)
     try:
         await websocket.send_json({
             'type': 'connection.ready',

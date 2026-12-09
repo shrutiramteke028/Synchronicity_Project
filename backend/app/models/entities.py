@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import Boolean, DateTime, Enum as SqlEnum, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Enum as SqlEnum, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -72,6 +72,7 @@ class Family(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     creator_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default='UTC', server_default='UTC')
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     creator: Mapped[User] = relationship(back_populates='families_created')
@@ -178,6 +179,7 @@ class NotificationPreference(Base):
     family_invitations: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default='true')
     family_membership_updates: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default='true')
     ai_prediction_suggestions: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
+    location_sharing_updates: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default='true')
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
@@ -267,3 +269,18 @@ class FamilyCallParticipant(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LiveLocation(Base):
+    __tablename__ = 'live_locations'
+    __table_args__ = (
+        UniqueConstraint('user_id', name='uq_live_location_user'),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False, index=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey('families.id'), nullable=False, index=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_sharing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false', index=True)
+    last_updated: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

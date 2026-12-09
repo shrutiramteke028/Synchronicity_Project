@@ -16,6 +16,12 @@ dependencies:
   firebase_core: ^3.8.0
   firebase_messaging: ^15.1.5
   flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.1
+  geolocator: 14.0.2
+  flutter_map: ^8.3.2
+  latlong2: ^0.9.1
+  livekit_client: ^2.14.0
+  google_fonts: ^9.0.0
 
 dev_dependencies:
   flutter_test:

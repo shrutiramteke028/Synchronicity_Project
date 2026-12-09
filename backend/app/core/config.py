@@ -28,9 +28,16 @@ class Settings:
     google_success_redirect_uri: str = os.getenv('GOOGLE_SUCCESS_REDIRECT_URI', '')
     firebase_service_account_path: str = os.getenv('FIREBASE_SERVICE_ACCOUNT_PATH', '')
     firebase_project_id: str = os.getenv('FIREBASE_PROJECT_ID', 'synchronicity-app-0505')
-    daily_api_key: str = os.getenv('DAILY_API_KEY', '')
-    daily_domain: str = os.getenv('DAILY_DOMAIN', '')
-    daily_token_expiry_seconds: int = int(os.getenv('DAILY_TOKEN_EXPIRY_SECONDS', '3600'))
+    livekit_url: str = os.getenv('LIVEKIT_URL', '')
+    livekit_api_key: str = os.getenv('LIVEKIT_API_KEY', '')
+    livekit_api_secret: str = os.getenv('LIVEKIT_API_SECRET', '')
+    livekit_token_expiry_seconds: int = int(os.getenv('LIVEKIT_TOKEN_EXPIRY_SECONDS', '3600'))
+    incoming_call_timeout_seconds: int = int(os.getenv('INCOMING_CALL_TIMEOUT_SECONDS', '30'))
+    location_stale_after_seconds: int = int(os.getenv('LOCATION_STALE_AFTER_SECONDS', '120'))
+    timezone_lookup_url: str = os.getenv(
+        'TIMEZONE_LOOKUP_URL',
+        'https://timeapi.io/api/TimeZone/coordinate?latitude={latitude}&longitude={longitude}',
+    )
 
 
 @lru_cache

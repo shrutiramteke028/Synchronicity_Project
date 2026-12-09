@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:timezone/data/latest.dart' as timezone_data;
+import 'package:timezone/timezone.dart' as timezone;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/app_models.dart';
@@ -17,6 +19,8 @@ import 'notification_preferences_screen.dart';
 import 'notification_center_screen.dart';
 import 'scheduling_proposals_screen.dart';
 import 'family_call_screen.dart';
+import 'children_dashboard_screen.dart';
+import 'live_location_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app_widgets.dart';
@@ -50,6 +54,24 @@ String _formatSleepSummary() {
     return '$displayHour:${minute.toString().padLeft(2, '0')} $suffix';
   }
   return '${format(start)} – ${format(end)}';
+}
+
+bool _timezoneDatabaseInitialized = false;
+
+String _memberLocalTime(String zoneName, DateTime utcNow) {
+  try {
+    if (!_timezoneDatabaseInitialized) {
+      timezone_data.initializeTimeZones();
+      _timezoneDatabaseInitialized = true;
+    }
+    final local = timezone.TZDateTime.from(utcNow.toUtc(), timezone.getLocation(zoneName));
+    final hour24 = local.hour;
+    final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    final suffix = hour24 >= 12 ? 'PM' : 'AM';
+    return '$hour12:${local.minute.toString().padLeft(2, '0')} $suffix';
+  } catch (_) {
+    return 'Local time unavailable';
+  }
 }
 
 class WelcomeScreen extends StatelessWidget {
@@ -1079,7 +1101,9 @@ class _TimezoneSelectionState extends State<TimezoneSelectionScreen> {
       AppSession.instance.timezone = result.currentTimezone;
       AppSession.instance.availability = result.availability;
       if (!result.timezoneSetupCompleted) {
-        setState(() => error = 'The backend did not confirm timezone setup. Please try again.');
+        setState(() {
+          error = "We couldn't save your timezone. Please try again.";
+        });
         return;
       }
       _go(
@@ -1111,24 +1135,43 @@ class FamilyDashboardScreen extends StatefulWidget {
   State<FamilyDashboardScreen> createState() => _FamilyDashboardScreenState();
 }
 
-class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
+class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> with WidgetsBindingObserver {
   final familyService = FamilyApiService();
   final realtimeService = FamilyRealtimeService();
   StreamSubscription<RealtimeAvailabilityEvent>? realtimeSubscription;
+  StreamSubscription<RealtimeCallEvent>? callSubscription;
+  final Set<int> _shownIncomingCalls = <int>{};
+  int? _ringingCallId;
+  Timer? _ringToneTimer;
+  Timer? _ringTimeoutTimer;
   StreamSubscription<FamilyRealtimeStatus>? realtimeStatusSubscription;
   List<BackendFamilyMember> members = const [];
   HarmonyRecommendationsResult? recommendations;
   PredictionResult? predictions;
   CalendarConnectionStatus? calendarStatus;
+  IndianFestivalDay? festivalDay;
+  Timer? _festivalRefreshTimer;
+  Timer? _localClockTimer;
+  DateTime _localClockNow = DateTime.now().toUtc();
   String? error;
   bool isLoading = true;
   FamilyRealtimeStatus realtimeStatus = FamilyRealtimeStatus.connecting;
+  int _selectedTab = 0;
+  int _familySection = 0;
+  int _calendarSection = 0;
+  int _notificationSection = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _localClockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() => _localClockNow = DateTime.now().toUtc());
+    });
     loadMembers();
+    _loadIndianFestivals();
     realtimeSubscription = realtimeService.events.listen(_applyRealtimeEvent);
+    callSubscription = realtimeService.callEvents.listen(_onCallEvent);
     realtimeStatusSubscription = realtimeService.status.listen((status) {
       if (mounted) setState(() => realtimeStatus = status);
       if (status == FamilyRealtimeStatus.connected && mounted) {
@@ -1140,10 +1183,94 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _festivalRefreshTimer?.cancel();
+    _localClockTimer?.cancel();
     realtimeSubscription?.cancel();
+    callSubscription?.cancel();
+    _ringToneTimer?.cancel();
+    _ringTimeoutTimer?.cancel();
     realtimeStatusSubscription?.cancel();
     realtimeService.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadIndianFestivals();
+      setState(() => _localClockNow = DateTime.now().toUtc());
+    }
+  }
+
+  Future<void> _loadIndianFestivals() async {
+    try {
+      final result = await familyService.getIndianFestivalsToday();
+      if (!mounted) return;
+      setState(() => festivalDay = result);
+      _festivalRefreshTimer?.cancel();
+      final delay = result.nextRefreshAt.toUtc().difference(DateTime.now().toUtc());
+      _festivalRefreshTimer = Timer(
+        delay.isNegative ? const Duration(seconds: 1) : delay,
+        () => _loadIndianFestivals(),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => festivalDay = null);
+      _festivalRefreshTimer?.cancel();
+      _festivalRefreshTimer = Timer(
+        const Duration(minutes: 15),
+        () => _loadIndianFestivals(),
+      );
+    }
+  }
+
+  void _onCallEvent(RealtimeCallEvent event) {
+    if (event.type == 'call.incoming') {
+      if (!_shownIncomingCalls.add(event.callId)) return;
+      _ringingCallId = event.callId;
+      _ringToneTimer?.cancel();
+      _ringToneTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        SystemSound.play(SystemSoundType.alert);
+      });
+      _ringTimeoutTimer?.cancel();
+      _ringTimeoutTimer = Timer(Duration(seconds: event.timeoutSeconds), () {
+        if (_ringingCallId == event.callId && mounted) Navigator.of(context, rootNavigator: true).maybePop();
+        familyService.markFamilyCallMissed(event.callId);
+        _stopIncomingRing(event.callId);
+      });
+      showDialog<void>(
+        context: context, barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Incoming family call'),
+          content: Text('${event.callerName} is calling your family.'),
+          actions: [
+            TextButton(onPressed: () async {
+              _stopIncomingRing(event.callId);
+              Navigator.of(dialogContext).pop();
+              try { await familyService.declineFamilyCall(event.callId); } catch (_) {}
+            }, child: const Text('Decline')),
+            FilledButton(onPressed: () {
+              _stopIncomingRing(event.callId);
+              Navigator.of(dialogContext).pop();
+              _go(context, FamilyCallScreen(family: widget.family, callId: event.callId));
+            }, child: const Text('Accept')),
+          ],
+        ),
+      ).then((_) => _stopIncomingRing(event.callId));
+      return;
+    }
+    if (_ringingCallId == event.callId && event.type != 'call.declined') {
+      _stopIncomingRing(event.callId);
+      if (Navigator.of(context, rootNavigator: true).canPop()) Navigator.of(context, rootNavigator: true).maybePop();
+    }
+  }
+
+  void _stopIncomingRing(int callId) {
+    if (_ringingCallId != callId) return;
+    _ringingCallId = null;
+    _ringToneTimer?.cancel(); _ringToneTimer = null;
+    _ringTimeoutTimer?.cancel(); _ringTimeoutTimer = null;
   }
 
   AvailabilityStatus _parseRealtimeAvailability(String value) {
@@ -1248,9 +1375,41 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      backgroundColor: AppColors.background,
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildHomeTab(),
+          _buildFamilyTab(),
+          _buildCalendarTab(),
+          _buildRoutinesTab(),
+          _buildNotificationsTab(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: (index) => setState(() => _selectedTab = index),
+        backgroundColor: AppColors.white,
+        indicatorColor: AppColors.blushPink,
+        height: 72,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Family'),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendar'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'Routines'),
+          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Notifications'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHomeTab() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+      child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1258,23 +1417,91 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Good evening, ${AppSession.instance.userName}',
-                      style: AppTypography.title,
+                      'Good morning,\n${AppSession.instance.userName}',
+                      style: AppTypography.heading,
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _go(
-                      context,
-                      SettingsScreen(isAdmin: widget.isAdmin),
-                    ),
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      color: AppColors.deepLavender,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(28),
+                    onTap: () => _go(context, SettingsScreen(isAdmin: widget.isAdmin)),
+                    child: CircleAvatar(
+                      radius: 25,
+                      backgroundColor: AppColors.lightLavender,
+                      child: Text(
+                        AppSession.instance.userName.isEmpty
+                            ? '?'
+                            : AppSession.instance.userName[0].toUpperCase(),
+                        style: AppTypography.title,
+                      ),
                     ),
                   ),
                 ],
               ),
-              Text(widget.family.name, style: AppTypography.body),
+              const SizedBox(height: 4),
+              const Text('Your family is doing beautifully today.', style: AppTypography.body),
+              if (festivalDay != null && festivalDay!.events.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _IndianFestivalGreetingBanner(events: festivalDay!.events),
+              ],
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  const Expanded(child: Text('Your family', style: AppTypography.section)),
+                  TextButton(onPressed: () => setState(() => _selectedTab = 1), child: const Text('See all')),
+                ],
+              ),
+              SizedBox(
+                height: 98,
+                child: isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : members.isEmpty
+                        ? const AppCard(child: Text('No family members yet.', style: AppTypography.body))
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: members.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 10),
+                            itemBuilder: (_, index) {
+                              final member = members[index];
+                              return AppCard(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 20,
+                                      backgroundColor: AppColors.softPink,
+                                      child: Text(member.name.isEmpty ? '?' : member.name[0]),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(member.name, style: AppTypography.label),
+                                    Text(
+                                      effectiveStatus(member),
+                                      style: const TextStyle(fontSize: 10, color: AppColors.secondaryText),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+              ),
+              const SizedBox(height: 22),
+              const Text('Quick access', style: AppTypography.section),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.45,
+                children: [
+                  _quickAction('Family location', 'See everyone', Icons.location_on_outlined, AppColors.lightLavender, () => _go(context, LiveLocationScreen(family: widget.family))),
+                  _quickAction('Video call', 'Green room', Icons.videocam_outlined, AppColors.softPink, () => _go(context, FamilyCallScreen(family: widget.family, startCall: true))),
+                  _quickAction('Routines', 'Children’s progress', Icons.auto_awesome, AppColors.paleBlue, () => setState(() => _selectedTab = 3)),
+                  _quickAction('Calendar', 'Plans and availability', Icons.calendar_month_outlined, AppColors.lightLavender, () => setState(() => _selectedTab = 2)),
+                ],
+              ),
+              const SizedBox(height: 16),
               Text(
                 realtimeStatus == FamilyRealtimeStatus.connected
                     ? 'Live family updates connected'
@@ -1283,38 +1510,6 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
                         : 'Connecting to live family updates…',
                 style: AppTypography.label,
               ),
-              const SizedBox(height: 22),
-              const SectionLabel('Your family'),
-              if (error != null)
-                Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.pink)),
-              AppCard(
-                child: isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : members.isEmpty
-                        ? const Text(
-                            'No other family members yet.',
-                            style: AppTypography.body,
-                          )
-                        : Column(
-                            children: [
-                              for (final member in members)
-                                MemberRow(
-                                  name: member.name,
-                                  time: member.currentTimezone,
-                                  status: effectiveStatus(member),
-                                  detail: memberDetail(member),
-                                ),
-                              if (members.length == 1)
-                                const Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    'No other family members yet.',
-                                    style: AppTypography.body,
-                                  ),
-                                ),
-                            ],
-                          ),
-              ),
               const SizedBox(height: 18),
               const SectionLabel('AI availability predictions'),
               AvailabilityPredictionsCard(result: predictions),
@@ -1322,13 +1517,268 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
               const SectionLabel('Best times to connect'),
               HarmonyRecommendationsCard(result: recommendations),
               const SizedBox(height: 18),
-              SecondaryButton(
-                label: 'Refresh family status',
-                onPressed: () => loadMembers(),
-              ),
+              SecondaryButton(label: 'Refresh family status', onPressed: loadMembers),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(error!, style: const TextStyle(color: AppColors.pink)),
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _quickAction(String title, String subtitle, IconData icon, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(11)),
+              child: Icon(icon, color: AppColors.deepLavender, size: 19),
+            ),
+            const Spacer(),
+            Text(title, style: AppTypography.label),
+            Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.secondaryText)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tabHeader(String title, String subtitle) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppTypography.heading),
+          const SizedBox(height: 5),
+          Text(subtitle, style: AppTypography.body),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFamilyTab() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _tabHeader('Your family', 'The people who make every day brighter.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Members')),
+                  ButtonSegment(value: 1, label: Text('Invitations')),
+                  ButtonSegment(value: 2, label: Text('Location')),
+                ],
+                selected: {_familySection},
+                onSelectionChanged: (value) => setState(() => _familySection = value.first),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _familySection == 0 ? _familyMembersView() : _familyToolView(_familySection)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _familyMembersView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Members', style: AppTypography.section),
+          const SizedBox(height: 10),
+          if (isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (members.isEmpty)
+            const AppCard(child: Text('No other family members yet.', style: AppTypography.body))
+          else
+            AppCard(
+              child: Column(
+                children: [
+                  for (final member in members)
+                    MemberRow(
+                      name: member.name,
+                      time: '${member.currentTimezone} · ${_memberLocalTime(member.currentTimezone, _localClockNow)}',
+                      status: effectiveStatus(member),
+                      detail: memberDetail(member),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _familyToolView(int section) {
+    final invitations = section == 1;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(invitations ? Icons.mail_outline : Icons.location_on_outlined, color: AppColors.primaryLavender, size: 42),
+            const SizedBox(height: 12),
+            Text(invitations ? 'Invite family members' : 'Live family location', style: AppTypography.title, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(
+              invitations ? 'Keep invitations and approvals in the existing family workflow.' : 'See shared family locations using the existing permission controls.',
+              style: AppTypography.body,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: invitations ? 'Open invitations' : 'Open family location',
+              icon: invitations ? Icons.mail_outline : Icons.location_on_outlined,
+              onPressed: invitations
+                  ? (widget.isAdmin ? () => _go(context, FamilyInvitationScreen(family: widget.family)) : () => _go(context, const SettingsScreen()))
+                  : () => _go(context, LiveLocationScreen(family: widget.family)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCalendarTab() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _tabHeader('Family calendar', 'Everything you have planned, together.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Calendar')),
+                  ButtonSegment(value: 1, label: Text('Availability')),
+                ],
+                selected: {_calendarSection},
+                onSelectionChanged: (value) => setState(() => _calendarSection = value.first),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Icon(_calendarSection == 0 ? Icons.calendar_month : Icons.schedule, color: AppColors.primaryLavender, size: 42),
+                      const SizedBox(height: 12),
+                      Text(_calendarSection == 0 ? 'Calendar and Google Calendar' : 'Your availability', style: AppTypography.title, textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                      Text(_calendarSection == 0 ? 'Review calendar connection and free/busy information.' : 'Keep timezone, availability, and sleep schedule up to date.', style: AppTypography.body, textAlign: TextAlign.center),
+                      const SizedBox(height: 18),
+                      PrimaryButton(
+                        label: _calendarSection == 0 ? 'Open calendar' : 'Open availability',
+                        icon: _calendarSection == 0 ? Icons.calendar_month : Icons.schedule,
+                        onPressed: () => _go(context, _calendarSection == 0 ? const CalendarSettingsScreen() : const AvailabilitySettingsScreen()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRoutinesTab() => ChildrenDashboardScreen(isAdmin: widget.isAdmin);
+
+  Widget _buildNotificationsTab() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _tabHeader('Notifications', 'The latest from your family circle.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('History')),
+                  ButtonSegment(value: 1, label: Text('Preferences')),
+                ],
+                selected: {_notificationSection},
+                onSelectionChanged: (value) => setState(() => _notificationSection = value.first),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _notificationSection == 0 ? const NotificationCenterScreen(embedded: true) : const NotificationPreferencesScreen(embedded: true)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IndianFestivalGreetingBanner extends StatelessWidget {
+  const _IndianFestivalGreetingBanner({required this.events});
+
+  final List<IndianFestivalEvent> events;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: const BoxDecoration(
+        gradient: AppColors.festivalGradient,
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.celebration_outlined, color: AppColors.pink, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var index = 0; index < events.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  Text(
+                    events[index].name,
+                    style: AppTypography.label.copyWith(
+                      color: AppColors.deepLavender,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(events[index].greeting, style: AppTypography.body),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2032,6 +2482,9 @@ class SettingsScreen extends StatelessWidget {
         'Preferred calling times · Evenings',
         'Start Family Call',
       ],
+      'LIVE FAMILY LOCATION': [
+        'Live Family Location',
+      ],
       'NOTIFICATIONS': ['Notifications · On', 'Notification Center'],
       'FAMILY': [
         'Family Information · ${AppSession.instance.family?.name ?? 'No family yet'}',
@@ -2102,6 +2555,11 @@ class SettingsScreen extends StatelessWidget {
                                     ? () => _go(
                                           context,
                                           FamilyCallScreen(family: AppSession.instance.family!, startCall: true),
+                                        )
+                                : item == 'Live Family Location'
+                                    ? () => _go(
+                                          context,
+                                          LiveLocationScreen(family: AppSession.instance.family!),
                                         )
                                 : item == 'Google Calendar'
                                     ? () => _go(

@@ -57,3 +57,32 @@ Availability is one of `AVAILABLE`, `MAYBE`, or `BUSY`. Timezones must be valid 
 ## Database migration
 
 Step 6 adds `users.availability` and the `availabilitystatus` enum using Alembic migration `0002_add_user_availability`. The repair adds `users.timezone_setup_completed` using migration `0003_tz_setup_completed`. Step 7 adds `users.emergency_busy` and the per-user `google_calendar_connections` table using migration `0004_google_calendar`. Existing users receive safe false defaults; no existing family or membership data is deleted or reset. Completion is set to `true` only after a successful timezone update.
+
+## Feature 15 final corrections
+
+The updated project adds equal approved-family-member permissions for child routine management, a separate one-day schedule override table, stored Sunday–Saturday weekly report snapshots, a family IANA timezone, and idempotent daily reminder claims. The API process runs the recovery scheduler; keep at least one backend process alive for scheduled work.
+
+Apply migrations incrementally:
+
+```bash
+alembic upgrade head
+```
+
+The restored `0013_detected_timezone` is a no-op migration-history entry for schema changes that were already applied. It is followed by the existing `0013_child_routine_management` revision, then `0014_child_weekly_reports`, `0015_child_schedule_overrides`, and the additive `0016_festival_event_deliveries` recipient/event ledger. No migration resets or truncates the database.
+
+Set a family's timezone using an approved member's JWT:
+
+```http
+PATCH /family/timezone
+Content-Type: application/json
+Authorization: Bearer <JWT>
+
+{"timezone":"Asia/Kolkata"}
+```
+
+Weekly history is available from `GET /children/weekly-reports` or with `?child_id=<id>`. Incident history remains at `GET /children/incidents` and is family-scoped. Authenticated approved family members can request India's current event date from `GET /family/indian-events/today`. See the project-root `FEATURE15_FINAL_CORRECTIONS_REPORT.md` for child-routine behavior and `INDIAN_FESTIVALS_FEATURE_REPORT.md` for the latest festival implementation and verification record.
+
+
+## Indian festival annual data
+
+The server-side annual event dataset is `data/indian_festivals.json`. Update this file with source-attributed annual records; use the IMD/PAC Rashtriya Panchang as the primary source and DoPT Central Government notifications as secondary confirmation. Each record includes an ISO date, category, greeting, verification status, and source URLs. Only `date_status: "verified"` records are returned from `GET /family/indian-events/today` or eligible for FCM scheduling. Keep lunar and moon-sighting-dependent dates pending until officially verified. The JSON is read at request/scheduler time, so annual date updates do not require Flutter code or a database migration. See the project-root `INDIAN_FESTIVALS_DATE_NOTES.md` for source details and update steps.

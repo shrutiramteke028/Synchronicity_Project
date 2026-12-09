@@ -96,6 +96,7 @@ def test_invitation_validation_is_public_and_identifies_only_the_family(step4_cl
             'id': created.json()['family']['id'],
             'name': 'Validated Family',
             'creator_id': created.json()['family']['creator_id'],
+            'timezone': 'UTC',
         }
     }
     assert client.get('/family/invitations/not-a-real-code').status_code == 404

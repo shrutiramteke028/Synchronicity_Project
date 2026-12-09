@@ -160,11 +160,11 @@ class AuthApiService {
     } on AuthApiException {
       rethrow;
     } on TimeoutException {
-      throw const AuthApiException('The backend took too long to respond. Please try again.');
+      throw const AuthApiException('This is taking longer than expected. Please try again.');
     } on FormatException {
-      throw const AuthApiException('The backend returned an invalid response.');
+      throw const AuthApiException('Something went wrong. Please try again.');
     } on http.ClientException {
-      throw const AuthApiException('The backend is unavailable. Check that FastAPI is running and try again.');
+      throw const AuthApiException('Unable to connect right now. Please check your connection and try again.');
     }
   }
 
@@ -192,23 +192,33 @@ class AuthApiService {
       rethrow;
     } on TimeoutException {
       throw const AuthApiException(
-        'The backend took too long to respond. Please try again.',
+        'This is taking longer than expected. Please try again.',
       );
     } on FormatException {
-      throw const AuthApiException('The backend returned an invalid response.');
+      throw const AuthApiException('Something went wrong. Please try again.');
     } on http.ClientException {
       throw const AuthApiException(
-        'The backend is unavailable. Check that FastAPI is running and try again.',
+        'Unable to connect right now. Please check your connection and try again.',
       );
     }
   }
 
   String _messageFor(int statusCode, Map<String, dynamic> body) {
+    if (statusCode >= 500) return 'Something went wrong. Please try again.';
     final detail = body['detail'];
-    if (detail is String && detail.isNotEmpty) return detail;
+    if (detail is String && detail.isNotEmpty && _isFamilyFriendlyDetail(detail)) return detail;
     if (statusCode == 401) return 'Incorrect email or password.';
     if (statusCode == 409) return 'An account with this email already exists.';
-    if (statusCode >= 500) return 'The backend encountered an error. Please try again.';
-    return 'Unable to complete authentication. Please try again.';
+    return 'Unable to complete sign-in. Please try again.';
+  }
+
+  bool _isFamilyFriendlyDetail(String detail) {
+    final text = ' ${detail.toLowerCase()} ';
+    const internalTerms = [
+      'backend', 'frontend', ' api ', 'fcm', 'firebase', 'database', 'server',
+      'endpoint', 'authentication token', 'websocket', 'migration', 'scheduler',
+      'error code', 'fastapi', 'exception',
+    ];
+    return !internalTerms.any((term) => text.contains(term));
   }
 }

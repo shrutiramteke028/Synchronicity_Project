@@ -13,6 +13,7 @@ class FamilyResponse(BaseModel):
     id: int
     name: str
     creator_id: int
+    timezone: str = 'UTC'
 
     model_config = {'from_attributes': True}
 

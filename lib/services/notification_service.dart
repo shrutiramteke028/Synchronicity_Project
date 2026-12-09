@@ -22,7 +22,7 @@ class NotificationDeepLinkParser {
     }
     if (uri.host == 'family' && familyId != null && uri.pathSegments.length >= 2) {
       final destination = uri.pathSegments[1];
-      if (destination == 'availability' || destination == 'members') return NotificationDeepLink(destination: destination, familyId: familyId);
+      if (destination == 'availability' || destination == 'members' || destination == 'location' || destination == 'children') return NotificationDeepLink(destination: destination, familyId: familyId);
       if (destination == 'call' && uri.pathSegments.length >= 3) {
         final callId = int.tryParse(uri.pathSegments[2]);
         if (callId != null) return NotificationDeepLink(destination: 'call', familyId: familyId, callId: callId);
@@ -128,6 +128,18 @@ class NotificationService {
     } catch (error) {
       debugPrint('FCM device unregistration deferred: ${error.runtimeType}');
     }
+  }
+
+  Future<void> showDailyRoutineReminder({required String deepLink}) async {
+    const title = 'Daily routine check-in';
+    const body = 'When convenient, update today’s children’s routines together.';
+    if (kIsWeb) {
+      await showBrowserNotification(title: title, body: body, link: deepLink);
+      return;
+    }
+    await _local.show(1501, title, body,
+        const NotificationDetails(android: AndroidNotificationDetails('synchronicity', 'Synchronicity')),
+        payload: deepLink);
   }
 
   String? _linkFrom(RemoteMessage message) => message.data['deep_link'] as String?;
